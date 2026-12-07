@@ -214,14 +214,17 @@ function match(v){let best=null,bd=1e9;
 /* ---------- الكاميرا ---------- */
 let lm,stream,camOn=false,job=null,cand=null,cnt=0,cool=0,lastCheck=0,lastSeen=0;
 const cv=$("cv"),cc=$("cc"),ctx=cc.getContext("2d");
+let starting=false;
 $("camBtn").onclick=async()=>{
-  if(camOn){stream.getTracks().forEach(t=>t.stop());camOn=false;$("camBtn").textContent="شغّل الكاميرا";$("camSt").textContent="الكاميرا متوقفة";return;}
+  if(starting)return;     // تجاهل الضغط المتكرر أثناء التحميل
+  if(camOn){stream.getTracks().forEach(t=>t.stop());camOn=false;cv.srcObject=null;$("camBtn").textContent="شغّل الكاميرا";$("camSt").textContent="الكاميرا متوقفة";return;}
+  starting=true;
   try{$("camSt").textContent="جاري التحميل...";
     if(!lm){const f=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
       lm=await HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});}
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480}});
     cv.srcObject=stream;await cv.play();camOn=true;$("camBtn").textContent="إيقاف الكاميرا";$("camSt").textContent="الكاميرا شغالة";loop();
-  }catch(e){$("camSt").textContent="مقدرتش أشغّل الكاميرا: اسمح بالإذن وتأكد إن الموقع على HTTPS";}};
+  }catch(e){$("camSt").textContent="مقدرتش أشغّل الكاميرا: اسمح بالإذن وتأكد إن الموقع على HTTPS";}finally{starting=false;}};
 const needWord=()=>{const w=$("tw").value.trim();if(!camOn){$("camSt").textContent="شغّل الكاميرا الأول";return null;}if(!w){$("camSt").textContent="اكتب الكلمة الأول";return null;}return w;};
 $("recS").onclick=()=>{const w=needWord();if(w&&!job)job={type:"s",w,start:performance.now()+3000,end:performance.now()+4700,started:false};};
 $("recV").onclick=()=>{const w=needWord();if(w&&!job)job={type:"v",w,start:performance.now()+3000,end:performance.now()+7000,started:false};};
@@ -235,9 +238,11 @@ function runJob(now){
     else job.mr.stop();
     job=null;}}
 function loop(){
-  if(!camOn)return;const now=performance.now();
+  if(!camOn)return;
+  if(cv.readyState<2||!cv.videoWidth||!cv.videoHeight){requestAnimationFrame(loop);return;}   // الفيديو لسه مجهّزش
+  const now=performance.now();
   cc.width=cv.videoWidth;cc.height=cv.videoHeight;ctx.clearRect(0,0,cc.width,cc.height);
-  const r=lm.detectForVideo(cv,now);
+  let r;try{r=lm.detectForVideo(cv,now);}catch(e){requestAnimationFrame(loop);return;}
   if(r.landmarks.length){lastSeen=now;buf.push({t:now,f:feat(r)});if(buf.length>90)buf.shift();
     ctx.fillStyle="#F2B134";r.landmarks.forEach(h=>h.forEach(p=>{ctx.beginPath();ctx.arc(p.x*cc.width,p.y*cc.height,5,0,7);ctx.fill();}));}
   if(job)runJob(now);
