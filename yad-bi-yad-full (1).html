@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>يد بيد</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#10222B;--bg:#EEF5F4;--panel:#fff;--teal:#0E7C86;--sun:#F2B134;--line:#CFE0DE;--muted:#52707A;--fs:36px}
+[data-theme=dark]{--ink:#EAF4F3;--bg:#0B1A20;--panel:#13272F;--line:#244049;--muted:#9FBCC4}
+[data-theme=contrast]{--ink:#FFF;--bg:#000;--panel:#000;--line:#FFE600;--muted:#FFE600;--teal:#FFE600;--sun:#FFE600}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:2px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:800}
+.tabs{display:flex;gap:6px;margin-inline-start:auto;flex-wrap:wrap}
+button,select{font:inherit;cursor:pointer;border:2px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:10px 16px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.tab[aria-selected=true]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:800}
+[data-theme=contrast] .tab[aria-selected=true],[data-theme=contrast] .big{color:#000}
+main{max-width:1100px;margin:0 auto;padding:16px}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;color:var(--muted)}
+.big{background:var(--teal);color:#fff;border:0;font-weight:800;font-size:19px;padding:15px 24px;border-radius:16px}
+.big.on{background:#D64545;color:#fff;animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(214,69,69,.5)}100%{box-shadow:0 0 0 20px rgba(214,69,69,0)}}
+@media (prefers-reduced-motion:reduce){.big.on{animation:none}}
+.stage{display:grid;grid-template-columns:3fr 2fr;gap:14px}
+@media(max-width:820px){.stage{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:16px;margin-bottom:14px}
+.stage .panel{min-height:300px;margin:0}
+h2{margin:0 0 8px;font-size:17px;color:var(--muted);font-weight:500}
+#cap{font-size:var(--fs);line-height:1.6;max-height:58vh;overflow:auto}
+#cap .live{color:var(--muted)}
+#cap:empty::before{content:"اضغط «ابدأ الاستماع» وقرّب جهازك من الدكتور.";color:var(--muted);font-size:20px}
+.sign{display:grid;place-items:center;text-align:center;gap:10px;align-content:start}
+video{width:100%;max-height:300px;border-radius:12px;background:#000}
+.word{font-size:32px;font-weight:800}
+.letters{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.letters span{min-width:48px;padding:8px;border-radius:10px;background:var(--teal);color:#fff;font-size:28px;font-weight:800}
+[data-theme=contrast] .letters span{color:#000}
+.hint{font-size:14px;color:var(--muted)}
+.cam{position:relative;max-width:480px}
+.cam canvas{position:absolute;inset:0;width:100%;height:100%;transform:scaleX(-1);pointer-events:none}
+.cam video{transform:scaleX(-1)}
+#cd{position:absolute;inset:0;display:grid;place-items:center;font-size:90px;font-weight:800;color:var(--sun);text-shadow:0 2px 8px #000}
+#sent{font-size:34px;font-weight:800;min-height:64px;padding:12px;border:2px dashed var(--line);border-radius:14px;margin:10px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0;align-items:center}
+.say{background:var(--sun);color:#10222B;border-color:var(--sun);font-weight:800}
+input[type=text]{font:inherit;font-size:19px;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink)}
+.phrases{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:12px 0}
+.phrases button{font-size:18px;font-weight:800;padding:16px 10px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:6px 12px;border-radius:99px;border:2px solid var(--line);margin:4px}
+.chip button{padding:0 6px;border:0;background:none}
+.hide{display:none!important}
+label{display:flex;align-items:center;gap:8px}
+</style>
+</head>
+<body data-theme="light">
+<header>
+  <div class="logo"><svg width="44" height="30" viewBox="0 0 44 30" aria-hidden="true"><circle cx="15" cy="15" r="13" fill="#0E7C86"/><circle cx="29" cy="15" r="13" fill="#F2B134" fill-opacity=".9"/></svg>يد بيد</div>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t1" aria-selected="true">أفهم المحاضرة</button>
+    <button class="tab" role="tab" id="t2" aria-selected="false">أتكلم مع الدكتور</button>
+    <button class="tab" role="tab" id="t3" aria-selected="false">مكتبتي</button>
+  </div>
+</header>
+<main>
+
+<section id="p1">
+  <div class="bar">
+    <button class="big" id="mic">ابدأ الاستماع</button><span id="status">متوقف</span>
+    <label>حجم الخط <input type="range" id="fs" min="24" max="72" value="36"></label>
+    <select id="theme" aria-label="المظهر"><option value="light">فاتح</option><option value="dark">داكن</option><option value="contrast">تباين عالي</option></select>
+    <button id="clear">مسح</button>
+  </div>
+  <div class="stage">
+    <div class="panel"><h2>كلام الدكتور</h2><div id="cap" aria-live="polite"></div></div>
+    <div class="panel sign"><h2 style="justify-self:start">لغة الإشارة</h2>
+      <video id="vid" class="hide" playsinline muted></video>
+      <div class="word" id="w"></div><div class="letters" id="l"></div><div class="hint" id="sh">الإشارات هتظهر هنا مع كلام الدكتور.</div>
+    </div>
+  </div>
+</section>
+
+<div id="camBox" class="panel hide">
+  <div class="bar"><button class="big" id="camBtn">شغّل الكاميرا</button><span id="camSt">الكاميرا متوقفة</span></div>
+  <div class="cam"><video id="cv" playsinline muted></video><canvas id="cc"></canvas><div id="cd"></div></div>
+</div>
+
+<section id="p2" class="hide">
+  <div class="panel">
+    <h2>اللي هيتقال للدكتور (اعمل الإشارة قدام الكاميرا)</h2>
+    <div id="sent" aria-live="polite"></div>
+    <div class="row"><button class="big say" id="speak">اسمّع الدكتور</button><button id="undo">امسح آخر كلمة</button><button id="wipe">امسح الكل</button></div>
+    <div class="row"><input type="text" id="txt" placeholder="أو اكتب سؤالك" style="flex:1;min-width:200px"><button class="say" id="say">انطق</button></div>
+    <div class="phrases" id="ph"></div>
+  </div>
+</section>
+
+<section id="p3" class="hide">
+  <div class="panel">
+    <h2>إضافة إشارة جديدة</h2>
+    <p class="hint">اكتب الكلمة أو الجملة، وبعدين اختار: (1) «علّم الموقع» عشان يتعرف على إشارتك بالكاميرا (بيدعم الحركة وإيدين)، و(2) «فيديو» عشان تظهر لك الإشارة لما الدكتور يقول الكلمة. محتاج تشغّل الكاميرا الأول. سجّل كل إشارة 3 مرات للدقة.</p>
+    <div class="row"><input type="text" id="tw" placeholder="الكلمة أو الجملة">
+      <button id="recS">علّم الموقع (إشارتي)</button><button id="recV">سجّل فيديو 4 ثواني</button>
+      <label class="chip">ارفع فيديو <input type="file" id="up" accept="video/*"></label></div>
+    <div class="hint" id="baseInfo"></div>
+    <h2>إشاراتي للتعرف</h2><div id="libS"></div>
+    <h2 style="margin-top:12px">فيديوهات الإشارة</h2><div id="libV"></div>
+  </div>
+  <div class="panel">
+    <h2>الحساسية والنسخ الاحتياطي</h2>
+    <label>صارم <input type="range" id="th" min="10" max="90" value="40"> متساهل</label>
+    <div class="row"><button id="exp">حفظ إشاراتي كملف</button><label class="chip">استرجاع ملف <input type="file" id="imp" accept=".json"></label></div>
+    <p class="hint">لو الموقع بيغلط في الإشارات زوّد الصرامة، ولو مش بيلتقطها خليه متساهل. الدكتور ممكن يعمل ملف مشترك للمادة ويوزعه على الطلاب، وكمان يحط فيديوهات في فولدر signs/ ويكتب أسماءها في signs/library.json.</p>
+  </div>
+</section>
+</main>
+
+<script type="module">
+import {HandLandmarker,FilesetResolver} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const $=id=>document.getElementById(id);
+const PHRASES=["عندي سؤال","ممكن تعيد؟","مش فاهم النقطة دي","ممكن تبطّئ شوية؟","ممكن مثال؟","شكراً يا دكتور"];
+const norm=s=>s.replace(/[\u064B-\u065F\u0640]/g,"").replace(/[إأآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه");
+
+/* ---------- تبويبات وإعدادات ---------- */
+function tab(n){[1,2,3].forEach(i=>{$("p"+i).classList.toggle("hide",i!==n);$("t"+i).setAttribute("aria-selected",i===n);});
+  $("camBox").classList.toggle("hide",n===1);}
+[1,2,3].forEach(i=>$("t"+i).onclick=()=>tab(i));
+$("fs").oninput=e=>document.documentElement.style.setProperty("--fs",e.target.value+"px");
+$("theme").onchange=e=>document.body.dataset.theme=e.target.value;
+$("clear").onclick=()=>{$("cap").innerHTML="";queue.length=0;};
+
+/* ---------- تخزين فيديوهات الإشارة (IndexedDB) ---------- */
+const dbp=new Promise((ok,no)=>{const r=indexedDB.open("ybyd",1);r.onupgradeneeded=()=>r.result.createObjectStore("v");r.onsuccess=()=>ok(r.result);r.onerror=no;});
+const tx=async(m,f)=>{const db=await dbp;return new Promise((ok,no)=>{const t=db.transaction("v",m),q=f(t.objectStore("v"));t.oncomplete=()=>ok(q.result);t.onerror=no;});};
+let vids={};              // الكلمة المنظّفة ← رابط الفيديو
+let personal=[];          // أسماء فيديوهات الطالب
+async function loadVideos(){
+  Object.values(vids).forEach(u=>u.startsWith("blob:")&&URL.revokeObjectURL(u));vids={};
+  try{const lib=await (await fetch("signs/library.json")).json();Object.keys(lib).forEach(k=>vids[norm(k)]=lib[k]);}catch(_){}
+  const keys=await tx("readonly",s=>s.getAllKeys()),vals=await tx("readonly",s=>s.getAll());
+  personal=keys;keys.forEach((k,i)=>vids[norm(k)]=URL.createObjectURL(vals[i]));drawLibV();}
+function chips(el,items,del){el.innerHTML="";if(!items.length){el.textContent="لسه فاضية.";return;}
+  items.forEach(([label,key])=>{const d=document.createElement("span");d.className="chip";d.textContent=label;
+    const x=document.createElement("button");x.textContent="×";x.setAttribute("aria-label","حذف "+key);x.onclick=()=>del(key);d.appendChild(x);el.appendChild(d);});}
+function drawLibV(){chips($("libV"),personal.map(k=>[k,k]),async k=>{await tx("readwrite",s=>s.delete(k));loadVideos();});}
+async function saveVideo(w,blob){await tx("readwrite",s=>s.put(blob,w));await loadVideos();$("camSt").textContent="اتحفظ فيديو «"+w+"»";}
+$("up").onchange=async e=>{const w=$("tw").value.trim(),f=e.target.files[0];if(!w||!f){$("camSt").textContent="اكتب الكلمة الأول";return;}await saveVideo(w,f);e.target.value="";};
+
+/* ---------- 1) صوت الدكتور ← نص + إشارة ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,run=false;
+$("mic").onclick=()=>{if(!SR){$("status").textContent="استخدم متصفح Google Chrome";return;}run?stopRec():startRec();};
+function startRec(){
+  rec=new SR();rec.lang="ar-EG";rec.continuous=true;rec.interimResults=true;
+  rec.onresult=e=>{let live="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?addFinal(t):live+=t;}setLive(live);};
+  rec.onerror=e=>$("status").textContent=e.error==="not-allowed"?"اسمح باستخدام الميكروفون":"مشكلة: "+e.error;
+  rec.onend=()=>{if(run)try{rec.start()}catch(_){}};
+  rec.start();run=true;$("mic").classList.add("on");$("mic").textContent="إيقاف الاستماع";$("status").textContent="بسمع الدكتور...";}
+function stopRec(){run=false;rec&&rec.stop();$("mic").classList.remove("on");$("mic").textContent="ابدأ الاستماع";$("status").textContent="متوقف";}
+function setLive(t){let el=$("cap").querySelector(".live");if(!t){el&&el.remove();return;}
+  if(!el){el=document.createElement("span");el.className="live";$("cap").appendChild(el);}el.textContent=t;$("cap").scrollTop=1e9;}
+function addFinal(t){$("cap").querySelector(".live")?.remove();const s=document.createElement("span");s.textContent=t.trim()+" ";
+  $("cap").appendChild(s);$("cap").scrollTop=1e9;t.trim().split(/\s+/).forEach(w=>queue.push(w));pump();}
+/* بحث ذكي: يجرّب الكلمة من غير (ال/و/ب/ل...) ومن غير نهايات الجمع والضمائر */
+function findSign(w){const n=norm(w).replace(/[^\u0621-\u064A]/g,"");if(!n)return null;const c=new Set([n]);
+  [/^[وفبلك]?ال/,/^[وفبلك]/].forEach(re=>{const x=n.replace(re,"");if(x.length>1)c.add(x);});
+  [...c].forEach(x=>["ات","ون","ين","ان","ها","هم","ه","ي"].forEach(s=>{if(x.endsWith(s)&&x.length-s.length>1)c.add(x.slice(0,-s.length));}));
+  for(const x of c)if(vids[x])return vids[x];return null;}
+/* هجاء بالأصابع: لو سجّلت فيديو لكل حرف في library.json (مثلاً "ا":"signs/letters/alef.mp4") */
+const letterVids=w=>{const ls=[...norm(w).replace(/[^\u0621-\u064A]/g,"")];return ls.length&&ls.every(c=>vids[c])?ls.map(c=>vids[c]):null;};
+function fingerspell(w,done){const v=$("vid"),lv=letterVids(w);let i=0;v.classList.remove("hide");$("sh").textContent="هجاء بالأصابع";
+  const nx=()=>{if(i>=lv.length)return done();v.src=lv[i++];v.playbackRate=1.5;v.onended=nx;v.onerror=nx;v.play().catch(nx);};nx();}
+const queue=[];let busy=false;
+function pump(){
+  if(busy||!queue.length)return;busy=true;
+  if(queue.length>25)queue.splice(0,queue.length-10);
+  const w=queue.shift(),src=findSign(w),v=$("vid"),L=$("l");
+  $("w").textContent=w;$("sh").textContent="";L.innerHTML="";
+  const done=()=>{busy=false;setTimeout(pump,60);};
+  if(src){v.src=src;v.classList.remove("hide");v.onended=done;v.onerror=done;v.play().catch(done);}
+  else if(letterVids(w)){fingerspell(w,done);}
+  else{v.classList.add("hide");[...norm(w).replace(/[^\u0621-\u064A]/g,"")].forEach(c=>{const s=document.createElement("span");s.textContent=c;L.appendChild(s);});
+    $("sh").textContent="هجاء الكلمة (لسه مفيش إشارة ليها في مكتبتك)";setTimeout(done,Math.max(700,w.length*180));}}
+
+/* ---------- 2) إشارة الطالب ← صوت ---------- */
+let words=[];const showSent=()=>$("sent").textContent=words.join(" ");
+function speak(t){if(!t)return;if("speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="ar-EG";u.rate=.95;speechSynthesis.speak(u);}if(navigator.vibrate)navigator.vibrate(60);}
+$("speak").onclick=()=>speak(words.join(" "));
+$("undo").onclick=()=>{words.pop();showSent();};$("wipe").onclick=()=>{words=[];showSent();};
+$("say").onclick=()=>{const t=$("txt").value.trim();if(t){speak(t);$("txt").value="";}};
+PHRASES.forEach(p=>{const b=document.createElement("button");b.textContent=p;b.onclick=()=>speak(p);$("ph").appendChild(b);});
+
+/* إشاراتي: كل عيّنة = 8 لقطات × (إيدين) ، بتدعم الحركة */
+let samples=JSON.parse(localStorage.getItem("ybyd-seq")||"[]");
+const saveS=()=>{localStorage.setItem("ybyd-seq",JSON.stringify(samples));drawLibS();};
+function drawLibS(){const c={};samples.forEach(s=>c[s.w]=(c[s.w]||0)+1);
+  chips($("libS"),Object.keys(c).map(w=>[`${w} (${c[w]})`,w]),w=>{samples=samples.filter(s=>s.w!==w);saveS();});}
+$("th").value=localStorage.getItem("ybyd-th")||40;$("th").oninput=e=>localStorage.setItem("ybyd-th",e.target.value);
+$("exp").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(samples)],{type:"application/json"}));a.download="yad-bi-yad-signs.json";a.click();};
+$("imp").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(Array.isArray(d)){samples=samples.concat(d);saveS();}}catch(_){$("camSt").textContent="الملف ده مش صالح";}e.target.value="";};
+
+const vec=lm=>{const o=lm[0],s=Math.hypot(lm[9].x-o.x,lm[9].y-o.y,lm[9].z-o.z)||1;return lm.flatMap(p=>[(p.x-o.x)/s,(p.y-o.y)/s,(p.z-o.z)/s]);};
+function feat(r){const f=new Array(130).fill(0);
+  r.landmarks.forEach((lm,i)=>{const side=r.handednesses?.[i]?.[0]?.categoryName==="Left"?0:1,b=side*65;
+    vec(lm).forEach((x,j)=>f[b+j]=x);f[b+63]=lm[0].x*2;f[b+64]=lm[0].y*2;});return f;}
+let buf=[];
+function snapshot(ms=1600){const now=performance.now(),a=buf.filter(x=>now-x.t<=ms);if(a.length<3)return null;
+  const out=[];for(let k=0;k<8;k++)out.push(...a[Math.round(k*(a.length-1)/7)].f);return out;}
+function match(v){let best=null,bd=1e9;
+  for(const s of [...samples,...base]){if(s.v.length!==v.length)continue;let d=0;for(let i=0;i<v.length;i++){const k=v[i]-s.v[i];d+=k*k;}d=Math.sqrt(d/v.length);if(d<bd){bd=d;best=s.w;}}
+  return bd<$("th").value/100?best:null;}
+
+/* ---------- الكاميرا ---------- */
+let lm,stream,camOn=false,job=null,cand=null,cnt=0,cool=0,lastCheck=0,lastSeen=0;
+const cv=$("cv"),cc=$("cc"),ctx=cc.getContext("2d");
+$("camBtn").onclick=async()=>{
+  if(camOn){stream.getTracks().forEach(t=>t.stop());camOn=false;$("camBtn").textContent="شغّل الكاميرا";$("camSt").textContent="الكاميرا متوقفة";return;}
+  try{$("camSt").textContent="جاري التحميل...";
+    if(!lm){const f=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      lm=await HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});}
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480}});
+    cv.srcObject=stream;await cv.play();camOn=true;$("camBtn").textContent="إيقاف الكاميرا";$("camSt").textContent="الكاميرا شغالة";loop();
+  }catch(e){$("camSt").textContent="مقدرتش أشغّل الكاميرا: اسمح بالإذن وتأكد إن الموقع على HTTPS";}};
+const needWord=()=>{const w=$("tw").value.trim();if(!camOn){$("camSt").textContent="شغّل الكاميرا الأول";return null;}if(!w){$("camSt").textContent="اكتب الكلمة الأول";return null;}return w;};
+$("recS").onclick=()=>{const w=needWord();if(w&&!job)job={type:"s",w,start:performance.now()+3000,end:performance.now()+4700,started:false};};
+$("recV").onclick=()=>{const w=needWord();if(w&&!job)job={type:"v",w,start:performance.now()+3000,end:performance.now()+7000,started:false};};
+function runJob(now){
+  if(now<job.start){$("cd").textContent=Math.ceil((job.start-now)/1000);return;}
+  if(!job.started){job.started=true;buf=[];if(job.type==="v"){const chunks=[],mr=new MediaRecorder(stream),w=job.w;job.mr=mr;mr.ondataavailable=e=>chunks.push(e.data);
+    mr.onstop=()=>saveVideo(w,new Blob(chunks,{type:"video/webm"}));mr.start();}}
+  $("cd").textContent="●";
+  if(now>=job.end){$("cd").textContent="";
+    if(job.type==="s"){const v=snapshot();if(v){samples.push({w:job.w,v:v.map(x=>+x.toFixed(3))});saveS();$("camSt").textContent="اتسجلت «"+job.w+"». سجّلها مرة كمان للدقة.";}else $("camSt").textContent="مشفتش إيدك، جرّب تاني";}
+    else job.mr.stop();
+    job=null;}}
+function loop(){
+  if(!camOn)return;const now=performance.now();
+  cc.width=cv.videoWidth;cc.height=cv.videoHeight;ctx.clearRect(0,0,cc.width,cc.height);
+  const r=lm.detectForVideo(cv,now);
+  if(r.landmarks.length){lastSeen=now;buf.push({t:now,f:feat(r)});if(buf.length>90)buf.shift();
+    ctx.fillStyle="#F2B134";r.landmarks.forEach(h=>h.forEach(p=>{ctx.beginPath();ctx.arc(p.x*cc.width,p.y*cc.height,5,0,7);ctx.fill();}));}
+  if(job)runJob(now);
+  else if(now-lastCheck>250&&now>cool&&now-lastSeen<300&&(samples.length||base.length)){
+    lastCheck=now;const v=snapshot(),m=v&&match(v);
+    if(m&&m===cand)cnt++;else{cand=m;cnt=m?1:0;}
+    if(cnt>=3){words.push(m);showSent();cool=now+1700;cnt=0;buf=[];}}
+  if(now-lastSeen>600){cand=null;cnt=0;}
+  requestAnimationFrame(loop);}
+
+let base=[];   // إشارات المادة الأساسية المشتركة (بتتحمّل تلقائياً لكل الطلاب)
+fetch("signs/base-samples.json").then(r=>r.json()).then(d=>{if(Array.isArray(d)){base=d;
+  $("baseInfo").textContent="إشارات المادة الجاهزة: "+new Set(d.map(s=>s.w)).size+" كلمة (متاحة تلقائياً)";}}).catch(()=>{});
+drawLibS();loadVideos();
+</script>
+</body>
+</html>
