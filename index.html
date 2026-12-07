@@ -71,6 +71,7 @@ label{display:flex;align-items:center;gap:8px}
     <button class="big" id="mic">ابدأ الاستماع</button><span id="status">متوقف</span>
     <label>حجم الخط <input type="range" id="fs" min="24" max="72" value="36"></label>
     <select id="theme" aria-label="المظهر"><option value="light">فاتح</option><option value="dark">داكن</option><option value="contrast">تباين عالي</option></select>
+    <button id="save">حفظ المحاضرة</button>
     <button id="clear">مسح</button>
   </div>
   <div class="stage">
@@ -93,6 +94,7 @@ label{display:flex;align-items:center;gap:8px}
     <div id="sent" aria-live="polite"></div>
     <div class="row"><button class="big say" id="speak">اسمّع الدكتور</button><button id="undo">امسح آخر كلمة</button><button id="wipe">امسح الكل</button></div>
     <div class="row"><input type="text" id="txt" placeholder="أو اكتب سؤالك" style="flex:1;min-width:200px"><button class="say" id="say">انطق</button></div>
+    <div class="hint" id="spSt" aria-live="polite"></div>
     <div class="phrases" id="ph"></div>
   </div>
 </section>
@@ -129,7 +131,15 @@ function tab(n){[1,2,3].forEach(i=>{$("p"+i).classList.toggle("hide",i!==n);$("t
 [1,2,3].forEach(i=>$("t"+i).onclick=()=>tab(i));
 $("fs").oninput=e=>document.documentElement.style.setProperty("--fs",e.target.value+"px");
 $("theme").onchange=e=>document.body.dataset.theme=e.target.value;
-$("clear").onclick=()=>{$("cap").innerHTML="";queue.length=0;};
+$("clear").onclick=()=>{
+  if($("cap").innerText.trim()&&!confirm("متأكد إنك عايز تمسح الكلام؟ احفظه الأول لو محتاجه."))return;
+  $("cap").innerHTML="";queue.length=0;};
+$("save").onclick=()=>{
+  const t=$("cap").innerText.trim();if(!t){$("status").textContent="مفيش كلام يتحفظ لسه";return;}
+  const d=new Date(),p=n=>String(n).padStart(2,"0"),stamp=`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeffمحاضرة يوم "+d.toLocaleDateString("ar-EG")+"\n\n"+t],{type:"text/plain;charset=utf-8"}));
+  a.download="lecture-"+stamp+".txt";a.click();$("status").textContent="اتحفظت المحاضرة في ملف نصي";};
 
 /* ---------- تخزين فيديوهات الإشارة (IndexedDB) ---------- */
 const dbp=new Promise((ok,no)=>{const r=indexedDB.open("ybyd",1);r.onupgradeneeded=()=>r.result.createObjectStore("v");r.onsuccess=()=>ok(r.result);r.onerror=no;});
@@ -185,7 +195,19 @@ function pump(){
 
 /* ---------- 2) إشارة الطالب ← صوت ---------- */
 let words=[];const showSent=()=>$("sent").textContent=words.join(" ");
-function speak(t){if(!t)return;if("speechSynthesis" in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang="ar-EG";u.rate=.95;speechSynthesis.speak(u);}if(navigator.vibrate)navigator.vibrate(60);}
+let voices=[];const loadVoices=()=>{voices=speechSynthesis.getVoices();};
+if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices;}
+const arVoice=()=>voices.find(v=>/^ar[-_]EG/i.test(v.lang))||voices.find(v=>/^ar/i.test(v.lang))||null;
+function speak(t){
+  const st=$("spSt");
+  if(!t){st.textContent="مفيش حاجة تتقال لسه. اعمل إشارة قدام الكاميرا أو اكتب جملة.";return;}
+  if(!("speechSynthesis" in window)){st.textContent="المتصفح ده مش بيدعم النطق. استخدم Google Chrome.";return;}
+  loadVoices();const v=arVoice();
+  st.textContent=v?"بنطق: "+t:"جهازك ملوش صوت عربي. على ويندوز: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية. وعلى أندرويد Chrome غالباً بيشتغل مباشرة.";
+  speechSynthesis.cancel();
+  setTimeout(()=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang;}else u.lang="ar-EG";u.rate=.95;
+    u.onerror=e=>{st.textContent="مشكلة في النطق: "+e.error;};speechSynthesis.resume();speechSynthesis.speak(u);},120);
+  if(navigator.vibrate)navigator.vibrate(60);}
 $("speak").onclick=()=>speak(words.join(" "));
 $("undo").onclick=()=>{words.pop();showSent();};$("wipe").onclick=()=>{words=[];showSent();};
 $("say").onclick=()=>{const t=$("txt").value.trim();if(t){speak(t);$("txt").value="";}};
@@ -223,7 +245,7 @@ $("camBtn").onclick=async()=>{
     if(!lm){const f=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
       lm=await HandLandmarker.createFromOptions(f,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"},runningMode:"VIDEO",numHands:2});}
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:640,height:480}});
-    cv.srcObject=stream;await cv.play();camOn=true;$("camBtn").textContent="إيقاف الكاميرا";$("camSt").textContent="الكاميرا شغالة";loop();
+    cv.srcObject=stream;await cv.play();camOn=true;$("camBtn").textContent="إيقاف الكاميرا";$("camSt").textContent=(samples.length||base.length)?"الكاميرا شغالة، اعمل الإشارة":"الكاميرا شغالة، بس لسه مفيش إشارات متسجلة. سجّلها من «مكتبتي» الأول.";loop();
   }catch(e){$("camSt").textContent="مقدرتش أشغّل الكاميرا: اسمح بالإذن وتأكد إن الموقع على HTTPS";}finally{starting=false;}};
 const needWord=()=>{const w=$("tw").value.trim();if(!camOn){$("camSt").textContent="شغّل الكاميرا الأول";return null;}if(!w){$("camSt").textContent="اكتب الكلمة الأول";return null;}return w;};
 $("recS").onclick=()=>{const w=needWord();if(w&&!job)job={type:"s",w,start:performance.now()+3000,end:performance.now()+4700,started:false};};
@@ -249,7 +271,7 @@ function loop(){
   else if(now-lastCheck>250&&now>cool&&now-lastSeen<300&&(samples.length||base.length)){
     lastCheck=now;const v=snapshot(),m=v&&match(v);
     if(m&&m===cand)cnt++;else{cand=m;cnt=m?1:0;}
-    if(cnt>=3){words.push(m);showSent();cool=now+1700;cnt=0;buf=[];}}
+    if(cnt>=3){words.push(m);showSent();$("camSt").textContent="اتعرّفت: "+m;cool=now+1700;cnt=0;buf=[];}}
   if(now-lastSeen>600){cand=null;cnt=0;}
   requestAnimationFrame(loop);}
 
