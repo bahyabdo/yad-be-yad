@@ -72,8 +72,11 @@ label{display:flex;align-items:center;gap:8px}
     <label>حجم الخط <input type="range" id="fs" min="24" max="72" value="36"></label>
     <select id="theme" aria-label="المظهر"><option value="light">فاتح</option><option value="dark">داكن</option><option value="contrast">تباين عالي</option></select>
     <button id="save">حفظ المحاضرة</button>
+    <button id="diag">فحص الجهاز</button><button id="diagSpeak">جرّب النطق</button>
     <button id="clear">مسح</button>
   </div>
+  <div class="hint" id="dbg" aria-live="polite" style="margin-bottom:8px"></div>
+  <pre class="hint hide" id="diagOut" style="white-space:pre-wrap;unicode-bidi:plaintext;font-family:inherit;margin:0 0 12px"></pre>
   <div class="stage">
     <div class="panel"><h2>كلام الدكتور</h2><div id="cap" aria-live="polite"></div></div>
     <div class="panel sign"><h2 style="justify-self:start">لغة الإشارة</h2>
@@ -162,12 +165,36 @@ $("up").onchange=async e=>{const w=$("tw").value.trim(),f=e.target.files[0];if(!
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,run=false;
 $("mic").onclick=()=>{if(!SR){$("status").textContent="استخدم متصفح Google Chrome";return;}run?stopRec():startRec();};
 const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const dbg=t=>{$("dbg").textContent=t;};
+$("diag").onclick=async()=>{
+  const ua=navigator.userAgent,L=[];
+  const inApp=/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|Telegram|; wv\)|MicroMessenger/i.test(ua);
+  L.push("نسخة الموقع: v4");
+  L.push("المتصفح: "+ua);
+  L.push("HTTPS: "+(isSecureContext?"تمام ✓":"لأ ❌"));
+  L.push("تفريغ الكلام: "+(SR?"مدعوم ✓":"مش مدعوم ❌ (استخدم Chrome)"));
+  L.push("النطق: "+("speechSynthesis" in window?"مدعوم ✓":"مش مدعوم ❌"));
+  if("speechSynthesis" in window){loadVoices();const ar=voices.filter(v=>/^ar/i.test(v.lang));
+    L.push("عدد الأصوات: "+voices.length+" | أصوات عربية: "+ar.length+(ar.length?" ✓":" ❌ (ممكن يكون الصوت العربي مش متثبت)"));}
+  if(inApp)L.push("⚠️ شكلك فاتح الرابط من داخل تطبيق. انسخ الرابط وافتحه في Chrome مباشرة.");
+  if(/iPhone|iPad/i.test(ua))L.push("⚠️ على الآيفون التفريغ العربي غير مضمون.");
+  try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());L.push("إذن الميكروفون: تمام ✓");}
+  catch(e){L.push("إذن الميكروفون: ❌ "+e.name);}
+  $("diagOut").textContent=L.join("\n");$("diagOut").classList.remove("hide");};
+$("diagSpeak").onclick=()=>{const o=$("diagOut");o.classList.remove("hide");o.textContent="بجرّب النطق...";
+  if(!("speechSynthesis" in window)){o.textContent="النطق مش مدعوم في المتصفح ده ❌";return;}
+  const u=new SpeechSynthesisUtterance("اختبار الصوت");u.lang="ar-EG";
+  u.onstart=()=>o.textContent+="\nالنطق بدأ ✓";u.onend=()=>o.textContent+="\nالنطق خلص ✓";u.onerror=e=>o.textContent+="\nخطأ في النطق: "+e.error+" ❌";
+  speechSynthesis.speak(u);
+  setTimeout(()=>{if(!/بدأ/.test(o.textContent))o.textContent+="\nمفيش أي رد من محرك النطق ❌ (غالباً مفيش محرك صوت أو صوت عربي)";},3000);};
+
 function startRec(){run=true;$("mic").classList.add("on");$("mic").textContent="إيقاف الاستماع";$("status").textContent="بسمع الدكتور...";listen();}
 function listen(){
   if(!run)return;
   rec=new SR();rec.lang="ar-EG";rec.continuous=!isMobile;rec.interimResults=true;   // على الموبايل: جلسات قصيرة متكررة أثبت
-  rec.onresult=e=>{let live="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?addFinal(t):live+=t;}setLive(live);};
-  rec.onerror=e=>{
+  rec.onstart=()=>dbg("الميكروفون اتفتح... اتكلم");rec.onaudiostart=()=>dbg("الميكروفون بيسجل ✓");rec.onspeechstart=()=>dbg("سمعت صوتك ✓ بحاول أفهمه...");rec.onnomatch=()=>dbg("سمعت صوت بس ما قدرتش أفهمه");
+  rec.onresult=e=>{dbg("فهمت كلام ✓");let live="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?addFinal(t):live+=t;}setLive(live);};
+  rec.onerror=e=>{dbg("خطأ من المتصفح: "+e.error);
     if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopRec();$("status").textContent="اسمح للمتصفح باستخدام الميكروفون (من أيقونة القفل جنب الرابط).";}
     else if(e.error==="audio-capture"){stopRec();$("status").textContent="مفيش ميكروفون شغال. اقفل أي برنامج تاني بيستخدمه.";}
     else if(e.error==="network"){$("status").textContent="التفريغ محتاج إنترنت. تأكد من الاتصال.";}
