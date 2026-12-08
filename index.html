@@ -161,13 +161,22 @@ $("up").onchange=async e=>{const w=$("tw").value.trim(),f=e.target.files[0];if(!
 /* ---------- 1) صوت الدكتور ← نص + إشارة ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec,run=false;
 $("mic").onclick=()=>{if(!SR){$("status").textContent="استخدم متصفح Google Chrome";return;}run?stopRec():startRec();};
-function startRec(){
-  rec=new SR();rec.lang="ar-EG";rec.continuous=true;rec.interimResults=true;
+const isMobile=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function startRec(){run=true;$("mic").classList.add("on");$("mic").textContent="إيقاف الاستماع";$("status").textContent="بسمع الدكتور...";listen();}
+function listen(){
+  if(!run)return;
+  rec=new SR();rec.lang="ar-EG";rec.continuous=!isMobile;rec.interimResults=true;   // على الموبايل: جلسات قصيرة متكررة أثبت
   rec.onresult=e=>{let live="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;e.results[i].isFinal?addFinal(t):live+=t;}setLive(live);};
-  rec.onerror=e=>$("status").textContent=e.error==="not-allowed"?"اسمح باستخدام الميكروفون":"مشكلة: "+e.error;
-  rec.onend=()=>{if(run)try{rec.start()}catch(_){}};
-  rec.start();run=true;$("mic").classList.add("on");$("mic").textContent="إيقاف الاستماع";$("status").textContent="بسمع الدكتور...";}
-function stopRec(){run=false;rec&&rec.stop();$("mic").classList.remove("on");$("mic").textContent="ابدأ الاستماع";$("status").textContent="متوقف";}
+  rec.onerror=e=>{
+    if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopRec();$("status").textContent="اسمح للمتصفح باستخدام الميكروفون (من أيقونة القفل جنب الرابط).";}
+    else if(e.error==="audio-capture"){stopRec();$("status").textContent="مفيش ميكروفون شغال. اقفل أي برنامج تاني بيستخدمه.";}
+    else if(e.error==="network"){$("status").textContent="التفريغ محتاج إنترنت. تأكد من الاتصال.";}
+    /* aborted / no-speech: طبيعي، هنعيد الاستماع تلقائياً */};
+  rec.onend=()=>{const el=$("cap").querySelector(".live");if(el&&el.textContent.trim())addFinal(el.textContent);   // ما نضيّعش آخر كلام
+    if(run)setTimeout(listen,300);};
+  try{rec.start();}catch(_){if(run)setTimeout(listen,600);}
+}
+function stopRec(){run=false;try{rec&&rec.stop();}catch(_){}$("mic").classList.remove("on");$("mic").textContent="ابدأ الاستماع";$("status").textContent="متوقف";}
 function setLive(t){let el=$("cap").querySelector(".live");if(!t){el&&el.remove();return;}
   if(!el){el=document.createElement("span");el.className="live";$("cap").appendChild(el);}el.textContent=t;$("cap").scrollTop=1e9;}
 function addFinal(t){$("cap").querySelector(".live")?.remove();const s=document.createElement("span");s.textContent=t.trim()+" ";
@@ -203,10 +212,12 @@ function speak(t){
   if(!t){st.textContent="مفيش حاجة تتقال لسه. اعمل إشارة قدام الكاميرا أو اكتب جملة.";return;}
   if(!("speechSynthesis" in window)){st.textContent="المتصفح ده مش بيدعم النطق. استخدم Google Chrome.";return;}
   loadVoices();const v=arVoice();
-  st.textContent=v?"بنطق: "+t:"جهازك ملوش صوت عربي. على ويندوز: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية. وعلى أندرويد Chrome غالباً بيشتغل مباشرة.";
-  speechSynthesis.cancel();
-  setTimeout(()=>{const u=new SpeechSynthesisUtterance(t);if(v){u.voice=v;u.lang=v.lang;}else u.lang="ar-EG";u.rate=.95;
-    u.onerror=e=>{st.textContent="مشكلة في النطق: "+e.error;};speechSynthesis.resume();speechSynthesis.speak(u);},120);
+  const u=new SpeechSynthesisUtterance(t);u.lang=v?v.lang:"ar-EG";if(v&&!isMobile)u.voice=v;u.rate=.95;
+  u.onstart=()=>{st.textContent="بنطق: "+t;};
+  u.onerror=e=>{if(e.error==="interrupted"||e.error==="canceled")return;   // بتحصل لما جملة جديدة تقاطع القديمة، مش عطل
+    st.textContent="النطق مش شغال ("+e.error+"). غالباً الصوت العربي مش متثبت: على أندرويد افتح الإعدادات ← اللغة ← تحويل النص إلى كلام ← Google ← نزّل بيانات الصوت العربي. على ويندوز: الإعدادات ← الوقت واللغة ← الكلام ← إضافة أصوات ← العربية.";};
+  const go=()=>speechSynthesis.speak(u);
+  if(speechSynthesis.speaking||speechSynthesis.pending){speechSynthesis.cancel();setTimeout(go,200);}else go();
   if(navigator.vibrate)navigator.vibrate(60);}
 $("speak").onclick=()=>speak(words.join(" "));
 $("undo").onclick=()=>{words.pop();showSent();};$("wipe").onclick=()=>{words=[];showSent();};
