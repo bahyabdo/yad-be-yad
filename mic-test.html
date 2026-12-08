@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار الميكروفون والنطق</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#EEF5F4;color:#10222B}
+h1{font-size:22px;margin:0 0 12px}
+button,select{font:inherit;padding:14px 16px;border-radius:12px;border:2px solid #0E7C86;background:#fff;margin:4px 0;width:100%}
+button.main{background:#0E7C86;color:#fff;font-weight:700}
+#log{white-space:pre-wrap;unicode-bidi:plaintext;background:#fff;border:2px solid #CFE0DE;border-radius:12px;padding:12px;margin-top:12px;min-height:200px;font-size:15px;line-height:1.7}
+#bar{height:18px;background:#CFE0DE;border-radius:9px;overflow:hidden;margin:6px 0}
+#bar i{display:block;height:100%;width:0;background:#0E7C86}
+</style>
+</head>
+<body>
+<h1>اختبار الميكروفون والنطق</h1>
+<select id="lang">
+  <option value="ar-EG">عربي مصر (ar-EG)</option>
+  <option value="ar-SA">عربي سعودي (ar-SA)</option>
+  <option value="ar">عربي (ar)</option>
+  <option value="en-US">English (للمقارنة)</option>
+</select>
+<button class="main" id="a">1) اختبار التفريغ: اضغط وتكلم بعدها</button>
+<button id="b">2) اختبار مستوى الصوت (5 ثواني)</button>
+<div id="bar"><i id="lvl"></i></div>
+<button id="c">3) اختبار النطق</button>
+<button id="d">4) عرض الأصوات المتاحة</button>
+<div id="log"></div>
+<script>
+const $=id=>document.getElementById(id),log=$("log");
+const t0=Date.now(),L=m=>{log.textContent+=((Date.now()-t0)/1000).toFixed(1)+"ث  "+m+"\n";};
+L("المتصفح: "+navigator.userAgent);
+L("HTTPS: "+isSecureContext+" | إنترنت: "+navigator.onLine);
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+L("SpeechRecognition: "+(SR?"موجود":"مش موجود"));
+L("speechSynthesis: "+("speechSynthesis" in window?"موجود":"مش موجود"));
+
+$("a").onclick=()=>{
+  if(!SR){L("❌ التفريغ مش مدعوم");return;}
+  const r=new SR();r.lang=$("lang").value;r.continuous=false;r.interimResults=true;r.maxAlternatives=1;
+  ["start","audiostart","soundstart","speechstart","speechend","soundend","audioend","nomatch","end"].forEach(n=>r.addEventListener(n,()=>L("حدث: "+n)));
+  r.onresult=e=>{const x=e.results[e.results.length-1];L((x.isFinal?"✅ نتيجة نهائية: ":"… مؤقت: ")+x[0].transcript+" (ثقة "+(x[0].confidence||0).toFixed(2)+")");};
+  r.onerror=e=>L("❌ خطأ: "+e.error+(e.message?" - "+e.message:""));
+  L("--- بدأت جلسة تفريغ، اتكلم دلوقتي (لغة: "+r.lang+") ---");
+  try{r.start();}catch(e){L("❌ فشل البدء: "+e.message);}
+};
+
+$("b").onclick=async()=>{
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({audio:true}),ac=new (window.AudioContext||window.webkitAudioContext)(),
+      src=ac.createMediaStreamSource(s),an=ac.createAnalyser();an.fftSize=512;src.connect(an);
+    const d=new Uint8Array(an.fftSize);let max=0;const end=Date.now()+5000;L("--- اتكلم بصوت عالي لمدة 5 ثواني ---");
+    (function tick(){an.getByteTimeDomainData(d);let m=0;d.forEach(v=>m=Math.max(m,Math.abs(v-128)));max=Math.max(max,m);
+      $("lvl").style.width=Math.min(100,m*2)+"%";
+      if(Date.now()<end)requestAnimationFrame(tick);else{s.getTracks().forEach(t=>t.stop());ac.close();$("lvl").style.width="0";
+        L(max>10?"✅ الميكروفون بيلتقط صوت (أعلى مستوى "+max+")":"❌ الميكروفون مش بيلتقط صوت تقريباً (أعلى مستوى "+max+"). اتأكد إنه مش صامت ومفيش غطا عليه.");}})();
+  }catch(e){L("❌ مشكلة في الميكروفون: "+e.name);}
+};
+
+$("c").onclick=()=>{
+  if(!("speechSynthesis" in window)){L("❌ النطق مش مدعوم");return;}
+  const u=new SpeechSynthesisUtterance("اختبار الصوت، واحد اتنين تلاتة");u.lang=$("lang").value==="en-US"?"en-US":"ar-EG";
+  u.onstart=()=>L("النطق بدأ");u.onend=()=>L("النطق خلص");u.onerror=e=>L("❌ خطأ نطق: "+e.error);
+  L("--- بجرّب النطق (ارفع صوت الموبايل) ---");speechSynthesis.speak(u);
+  setTimeout(()=>{if(!speechSynthesis.speaking)L("(لو ما سمعتش حاجة ومافيش 'النطق بدأ' فمحرك النطق مش شغال)");},3000);
+};
+
+$("d").onclick=()=>{
+  const v=speechSynthesis.getVoices();L("عدد الأصوات: "+v.length);
+  v.filter(x=>/^ar/i.test(x.lang)).forEach(x=>L("  عربي: "+x.name+" ["+x.lang+"] "+(x.localService?"محلي":"أونلاين")));
+  if(!v.length)L("(القائمة فاضية. جرّب تضغط الزرار تاني بعد ثانية)");
+};
+</script>
+</body>
+</html>
